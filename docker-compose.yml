@@ -1,0 +1,25 @@
+# Unified ToolHub — internal deployment.
+# `docker compose up` brings up the app (portal + tools + job API) behind Caddy.
+services:
+  app:
+    build: .
+    env_file:
+      - ./api/.env        # copy api/.env.example -> api/.env first
+    volumes:
+      - jobdata:/app/api/jobs   # persist job outputs across restarts
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - app
+    ports:
+      - "8080:80"         # open http://localhost:8080
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    restart: unless-stopped
+
+volumes:
+  jobdata:

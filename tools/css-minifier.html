@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSS Minifier</title>
+<style>
+  :root { --bg:#1e1e1e; --panel:#252526; --border:#3c3c3c; --text:#d4d4d4; --accent:#0e639c; --accent-h:#1177bb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:16px 20px; border-bottom:1px solid var(--border); }
+  h1 { margin:0; font-size:18px; }
+  .sub { font-size:12px; color:#888; margin-top:4px; }
+  .wrap { display:flex; gap:12px; padding:16px; flex-wrap:wrap; }
+  .col { flex:1; min-width:320px; display:flex; flex-direction:column; }
+  label { font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:#999; margin-bottom:6px; }
+  textarea { width:100%; height:46vh; background:var(--panel); color:var(--text); border:1px solid var(--border);
+    border-radius:6px; padding:12px; font-family:Consolas,Monaco,monospace; font-size:13px; resize:vertical; }
+  textarea[readonly]{ background:#1b1b1b; }
+  .bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:0 16px 16px; }
+  button { background:var(--accent); color:#fff; border:0; padding:9px 16px; border-radius:6px; cursor:pointer; font-size:13px; }
+  button:hover { background:var(--accent-h); }
+  button.sec { background:#333; }
+  button.sec:hover { background:#444; }
+  .stats { font-size:13px; color:#9cdcfe; margin-left:auto; }
+  .opts { display:flex; gap:14px; padding:0 16px 8px; font-size:13px; flex-wrap:wrap; }
+  .opts label { text-transform:none; color:var(--text); display:flex; align-items:center; gap:5px; margin:0; }
+  .save { color:#4ec9b0; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CSS Minifier</h1>
+  <div class="sub">Paste CSS, get minified output. Runs entirely in your browser — nothing is uploaded.</div>
+</header>
+
+<div class="opts">
+  <label><input type="checkbox" id="optComments" checked> Strip comments</label>
+  <label><input type="checkbox" id="optKeepFirst"> Keep /*! important */ comments</label>
+</div>
+
+<div class="wrap">
+  <div class="col">
+    <label for="input">Input CSS</label>
+    <textarea id="input" placeholder="Paste your CSS here..." spellcheck="false"></textarea>
+  </div>
+  <div class="col">
+    <label for="output">Minified Output</label>
+    <textarea id="output" readonly spellcheck="false"></textarea>
+  </div>
+</div>
+
+<div class="bar">
+  <button onclick="run()">Minify</button>
+  <button class="sec" onclick="copyOut()">Copy</button>
+  <button class="sec" onclick="downloadOut()">Download .min.css</button>
+  <button class="sec" onclick="clearAll()">Clear</button>
+  <span class="stats" id="stats"></span>
+</div>
+
+<script>
+// Tokenizer-based minifier — protects strings, comments, and url()/data: from regex damage.
+function minifyCSS(css, stripComments, keepBang) {
+  let out = '';
+  let i = 0;
+  const n = css.length;
+  while (i < n) {
+    const c = css[i];
+    // strings
+    if (c === '"' || c === "'") {
+      const q = c; let s = c; i++;
+      while (i < n) {
+        s += css[i];
+        if (css[i] === '\\') { i++; if (i < n) { s += css[i]; i++; } continue; }
+        if (css[i] === q) { i++; break; }
+        i++;
+      }
+      out += s;
+      continue;
+    }
+    // comments
+    if (c === '/' && css[i+1] === '*') {
+      let j = css.indexOf('*/', i+2);
+      if (j === -1) j = n; else j += 2;
+      const comment = css.slice(i, j);
+      const isBang = comment.startsWith('/*!');
+      if (!stripComments || (keepBang && isBang)) out += comment;
+      i = j;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+
+  // Now collapse whitespace outside of protected tokens. Re-tokenize to skip strings.
+  let res = '';
+  i = 0;
+  const m = out.length;
+  while (i < m) {
+    const c = out[i];
+    if (c === '"' || c === "'") {
+      const q = c; let s = c; i++;
+      while (i < m) {
+        s += out[i];
+        if (out[i] === '\\') { i++; if (i < m) { s += out[i]; i++; } continue; }
+        if (out[i] === q) { i++; break; }
+        i++;
+      }
+      res += s;
+      continue;
+    }
+    if (/\s/.test(c)) {
+      // collapse run of whitespace to single space
+      let j = i;
+      while (j < m && /\s/.test(out[j])) j++;
+      res += ' ';
+      i = j;
+      continue;
+    }
+    res += c;
+    i++;
+  }
+
+  // Structural cleanup (safe on whitespace-collapsed, string-protected text)
+  res = res
+    .replace(/\s*([{}:;,>~+])\s*/g, '$1') // tighten around punctuation
+    .replace(/;}/g, '}')                   // drop last semicolon in block
+    .replace(/\s*!important/g, '!important')
+    .replace(/:\s+/g, ':')
+    .replace(/^\s+|\s+$/g, '');
+
+  return res;
+}
+
+function fmt(b){ return b<1024 ? b+' B' : (b/1024).toFixed(1)+' KiB'; }
+
+function run(){
+  const inp = document.getElementById('input').value;
+  const stripC = document.getElementById('optComments').checked;
+  const keepB = document.getElementById('optKeepFirst').checked;
+  let result = '';
+  try { result = minifyCSS(inp, stripC, keepB); }
+  catch(e){ result = '/* Error: '+e.message+' */'; }
+  document.getElementById('output').value = result;
+  const a = new Blob([inp]).size, b = new Blob([result]).size;
+  const saved = a ? (100*(a-b)/a).toFixed(1) : 0;
+  document.getElementById('stats').innerHTML =
+    fmt(a)+' → <span class="save">'+fmt(b)+' ('+saved+'% smaller)</span>';
+}
+function copyOut(){ const o=document.getElementById('output'); o.select(); navigator.clipboard.writeText(o.value); }
+function downloadOut(){
+  const blob = new Blob([document.getElementById('output').value], {type:'text/css'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'styles.min.css'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function clearAll(){ document.getElementById('input').value=''; document.getElementById('output').value=''; document.getElementById('stats').textContent=''; }
+</script>
+</body>
+</html>

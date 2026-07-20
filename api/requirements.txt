@@ -1,0 +1,19 @@
+# ToolHub API (gateway)
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# --- wrapped tool deps (so subprocess runs work in the same image) ---
+# html-validation-checker
+requests>=2.31.0
+openpyxl>=3.1.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.3
+# pdf-generator (execution gated by API key, deps installed for readiness)
+reportlab>=4.0.0
+tqdm>=4.66.0
+python-dotenv>=1.0.0
+Pillow>=10.0.0
+aiohttp>=3.9.0
+pandas>=2.1.0
+html2text>=2020.1.16

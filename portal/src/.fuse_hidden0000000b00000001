@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { LuHexagon, LuSearch, LuMenu, LuArrowLeft } from "react-icons/lu";
+import { usePlatform } from "./platform";
+import { ToolDef } from "./tools/types";
+import { Home } from "./Home";
+import { CommandPalette } from "./ui/CommandPalette";
+
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const SHORTCUT = IS_MAC ? "⌘K" : "Ctrl K";
+
+export const scrollTo = (id: string) => (e: React.MouseEvent) => {
+  e.preventDefault();
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+};
+
+function useHashRoute() {
+  const [route, setRoute] = useState(window.location.hash.slice(1) || "/");
+  useEffect(() => {
+    const f = () => { setRoute(window.location.hash.slice(1) || "/"); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  return route;
+}
+
+function ToolContainer({ tool }: { tool: ToolDef }) {
+  const Body = tool.component;
+  const Icon = tool.icon;
+  return (
+    <div className="tool-page">
+      <div className="tool-hero">
+        <div className="tool-hero-icon"><Icon size={27} /></div>
+        <div className="tool-hero-text">
+          <div className="tool-hero-top">
+            <h1>{tool.name}</h1>
+            <span className={`tag ${tool.kind}`}>{tool.kind}</span>
+          </div>
+          <p>{tool.tagline}</p>
+        </div>
+      </div>
+      <Body />
+    </div>
+  );
+}
+
+export function App() {
+  const route = useHashRoute();
+  const { tools, getTool } = usePlatform();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const isHome = route === "/" || route === "";
+  const activeTool = route.startsWith("/tool/") ? getTool(route.split("/")[2]) : undefined;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((o) => !o); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <a className="brand" href="#/">
+          <span className="brand-mark"><LuHexagon size={15} /></span> Unified ToolHub
+        </a>
+
+        {isHome && (
+          <nav className="topnav only-desktop">
+            <a href="#tools" onClick={scrollTo("tools")}>Tools</a>
+            <a href="#services" onClick={scrollTo("services")}>Services</a>
+            <a href="#how" onClick={scrollTo("how")}>How it works</a>
+          </nav>
+        )}
+        {!isHome && (
+          <nav className="crumbs only-desktop">
+            <a href="#/"><LuArrowLeft size={14} style={{ verticalAlign: "-2px" }} /> All tools</a>
+            <span className="crumb-title">{activeTool?.name ?? "Not found"}</span>
+          </nav>
+        )}
+
+        <div className="topbar-right">
+          <button className="search-pill" onClick={() => setPaletteOpen(true)} aria-label="Search tools">
+            <LuSearch size={16} className="search-pill-icon" />
+            <span className="search-pill-text">Search toolsâ¦</span>
+            <kbd>âK</kbd>
+          </button>
+          <button className="hamburger only-mobile" onClick={() => setPaletteOpen(true)} aria-label="Open menu">
+            <LuMenu size={20} />
+          </button>
+        </div>
+      </header>
+
+      <main className={isHome ? "content home-content" : "content"}>
+        {isHome ? (
+          <Home tools={tools} />
+        ) : activeTool ? (
+          <ToolContainer tool={activeTool} />
+        ) : (
+          <div className="banner error">Unknown tool. <a href="#/">Back to all tools</a></div>
+        )}
+      </main>
+
+      <footer className="foot">
+        <span>Unified ToolHub Â· internal build v1</span>
+        <span className="foot-sep">Â·</span>
+        <span>{tools.length} tools integrated</span>
+        <span className="foot-sep">Â·</span>
+        <span>no login required</span>
+      </footer>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </div>
+  );
+}

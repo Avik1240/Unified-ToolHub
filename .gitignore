@@ -1,0 +1,12 @@
+# secrets
+api/.env
+# python
+__pycache__/
+*.pyc
+# node
+portal/node_modules/
+portal/dist/
+portal/vite.config.ts.timestamp-*.mjs
+# job outputs (runtime state)
+api/jobs/*/
+!api/jobs/.gitkeep

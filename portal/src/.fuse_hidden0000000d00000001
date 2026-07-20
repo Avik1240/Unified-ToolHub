@@ -1,0 +1,177 @@
+import { useEffect, useRef } from "react";
+import { ToolDef } from "./tools/types";
+import { scrollTo } from "./App";
+
+function CountUp({ value }: { value: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const n = parseInt(value, 10);
+  const isNum = !isNaN(n);
+  useEffect(() => {
+    if (!isNum || !ref.current) return;
+    const el = ref.current;
+    const dur = 1100;
+    let raf = 0;
+    let started = false;
+    const animate = () => {
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const p = Math.min(1, (t - t0) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = String(Math.round(n * eased));
+        if (p < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && !started) { started = true; animate(); io.disconnect(); }
+      },
+      { threshold: 0.5 }
+    );
+    io.observe(el);
+    return () => { cancelAnimationFrame(raf); io.disconnect(); };
+  }, [n, isNum]);
+  return <strong ref={ref}>{isNum ? "0" : value}</strong>;
+}
+
+function ToolCard({ tool, i }: { tool: ToolDef; i: number }) {
+  return (
+    <a className="card reveal" href={`#/tool/${tool.id}`} data-reveal style={{ transitionDelay: `${i * 90}ms` }}>
+      <div className="card-glow" aria-hidden="true" />
+      <div className="card-top">
+        <div className="card-icon">{tool.icon}</div>
+        <span className={`tag ${tool.kind}`}>{tool.kind}</span>
+      </div>
+      <h3>{tool.name}</h3>
+      <p className="card-desc">{tool.tagline}</p>
+      <ul className="caps">
+        {tool.capabilities.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+      <span className="card-open">{tool.soon ? "Preview →" : "Open tool →"}</span>
+    </a>
+  );
+}
+
+export function Home({ tools }: { tools: ToolDef[] }) {
+  const instant = tools.filter((t) => t.kind === "instant");
+  const jobs = tools.filter((t) => t.kind === "job");
+
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
+    document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        document.querySelectorAll<HTMLElement>("[data-speed]").forEach((el) => {
+          const s = parseFloat(el.dataset.speed || "0");
+          el.style.transform = `translate3d(0, ${(y * s).toFixed(1)}px, 0)`;
+        });
+        const bar = document.getElementById("scrollbar");
+        if (bar) {
+          const h = document.documentElement.scrollHeight - window.innerHeight;
+          bar.style.width = `${h > 0 ? Math.min(100, (y / h) * 100) : 0}%`;
+        }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => { io.disconnect(); window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+  }, [tools.length]);
+
+  return (
+    <div className="landing">
+      <div id="scrollbar" className="scroll-progress" aria-hidden="true" />
+
+      <section className="hero">
+        <div className="hero-orb orb-a" data-speed="0.25" aria-hidden="true" />
+        <div className="hero-orb orb-b" data-speed="0.45" aria-hidden="true" />
+        <div className="hero-grid" aria-hidden="true" />
+        <div className="hero-inner">
+          <span className="eyebrow reveal" data-reveal>Internal toolbox</span>
+          <h1 className="reveal" data-reveal style={{ transitionDelay: "70ms" }}>
+            Every team tool,
+            <br />
+            <span className="grad">one place to run it.</span>
+          </h1>
+          <p className="lede reveal" data-reveal style={{ transitionDelay: "140ms" }}>
+            One platform, one theme, every tool as a component. Open browser-based
+            utilities instantly, or kick off longer jobs and download the results —
+            no install, no login.
+          </p>
+          <div className="hero-cta reveal" data-reveal style={{ transitionDelay: "210ms" }}>
+            <a className="btn primary" href="#tools" onClick={scrollTo("tools")}>Browse tools</a>
+            <a className="btn ghost" href="#how" onClick={scrollTo("how")}>How it works</a>
+          </div>
+          <div className="stats reveal" data-reveal style={{ transitionDelay: "280ms" }}>
+            <div className="stat"><CountUp value={String(tools.length || 4)} /><span>tools integrated</span></div>
+            <div className="stat"><CountUp value="0" /><span>setup steps</span></div>
+            <div className="stat"><CountUp value="No" /><span>login needed</span></div>
+            <div className="stat"><CountUp value="Local" /><span>runs on your network</span></div>
+          </div>
+        </div>
+        <div className="scroll-cue" aria-hidden="true"><span /></div>
+      </section>
+
+      <section id="tools" className="section">
+        <div className="section-head reveal" data-reveal>
+          <h2>Tools</h2>
+          <p>Pick one to get started. Each opens right here in the hub.</p>
+        </div>
+        <div className="grid">
+          {tools.length === 0 ? "Loading tools…" : tools.map((t, i) => <ToolCard key={t.id} tool={t} i={i} />)}
+        </div>
+      </section>
+
+      <section id="services" className="section">
+        <div className="section-head reveal" data-reveal>
+          <h2>Services</h2>
+          <p>Two kinds of tools, grouped by how they run.</p>
+        </div>
+        <div className="services">
+          <div className="service reveal" data-reveal>
+            <div className="service-head"><span className="dot green" /><h3>Instant browser tools</h3></div>
+            <p>Run entirely in your browser — nothing leaves your machine, results are immediate.</p>
+            <ul>{instant.map((t) => <li key={t.id}><a href={`#/tool/${t.id}`}>{t.name}</a></li>)}</ul>
+          </div>
+          <div className="service reveal" data-reveal style={{ transitionDelay: "120ms" }}>
+            <div className="service-head"><span className="dot blue" /><h3>Job-based tools</h3></div>
+            <p>Submit a task, watch live progress, and download the output. Built for longer, resumable work.</p>
+            <ul>{jobs.map((t) => <li key={t.id}><a href={`#/tool/${t.id}`}>{t.name}</a></li>)}</ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" className="section">
+        <div className="section-head reveal" data-reveal>
+          <h2>How it works</h2>
+          <p>Three steps, every tool.</p>
+        </div>
+        <div className="steps">
+          {[
+            ["1", "Pick a tool", "Choose from the launcher. Instant tools open immediately."],
+            ["2", "Run it", "Use it in-browser, or submit a job with your inputs and watch the live log."],
+            ["3", "Get results", "Download the output files when the job finishes. That's it."],
+          ].map(([no, h, p], i) => (
+            <div className="step reveal" data-reveal key={no} style={{ transitionDelay: `${i * 110}ms` }}>
+              <span className="step-no">{no}</span>
+              <h4>{h}</h4>
+              <p>{p}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,7 @@
+# Internal v1: plain HTTP reverse proxy in front of the app.
+# Public-later: replace ":80" with your domain to get automatic HTTPS, and
+# add a basicauth / forward_auth block here as the portal auth slot.
+:80 {
+	encode gzip
+	reverse_proxy app:8000
+}
